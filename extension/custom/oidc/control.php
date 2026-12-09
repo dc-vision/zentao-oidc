@@ -53,18 +53,40 @@ class oidc extends control
             $oidc->authenticate();
 
             $accessToken = $oidc->getAccessTokenPayload();
-            $roles = $accessToken->realm_access->roles;
-
             $user = $oidc->requestUserInfo();
+            $roles = oidcModel::getRoles($accessToken, $user);
+
+            $tokenResponse = $oidc->getTokenResponse();
+            if (is_object($tokenResponse) && !empty($tokenResponse->id_token)) {
+                $_SESSION['zentaoOidcIdToken'] = (string)$tokenResponse->id_token;
+            } else {
+                unset($_SESSION['zentaoOidcIdToken']);
+            }
+            $_SESSION['zentaoOidcProviderURL'] = trim($this->config->oidc->provider_url);
         } catch (Exception $e) {
             die("oidc error:" . $e->getMessage());
         }
+
+        if (!is_object($user)) {
+            die("oidc error: invalid userinfo");
+        }
+
+        $account = oidcModel::getAccount($user, $accessToken);
+        if ($account === '') {
+            die("oidc error: missing username claim");
+        }
+
+        $user->account = $account;
+        $user->preferred_username = $account;
+        if (empty($user->name)) $user->name = $account;
+        if (!isset($user->email)) $user->email = '';
+
         $this->view->name = $user->name;
         $this->view->email = $user->email;
-        $this->view->account = $user->preferred_username;
-        $user->account = $user->preferred_username;
+        $this->view->account = $account;
 
-        if (in_array($this->config->oidc->adminRoleName, $roles)) {
+        if (!empty($this->config->oidc->adminRoleName)
+            and in_array($this->config->oidc->adminRoleName, $roles, true)) {
             $user->isAdmin = true;
         }
 

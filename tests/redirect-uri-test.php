@@ -41,4 +41,56 @@ foreach ($cases as $case) {
     }
 }
 
+$keycloakClaims = (object) array(
+    'realm_access' => (object) array('roles' => array('zentao_admin', 'offline_access')),
+);
+$genericClaims = (object) array(
+    'roles' => array('zentao_admin'),
+    'groups' => array('ops', 'ops'),
+);
+$userInfoRoles = (object) array('groups' => array('support'));
+
+if (oidcModel::getRoles($keycloakClaims) !== array('zentao_admin', 'offline_access')) {
+    fwrite(STDERR, "Keycloak roles failed\n");
+    exit(1);
+}
+if (oidcModel::getRoles($genericClaims, $userInfoRoles) !== array('zentao_admin', 'ops', 'support')) {
+    fwrite(STDERR, "Generic roles failed\n");
+    exit(1);
+}
+if (oidcModel::getRoles((object) array('realm_access' => null)) !== array()) {
+    fwrite(STDERR, "Missing roles should stay empty\n");
+    exit(1);
+}
+
+$accountCases = array(
+    array(
+        'user' => (object) array('preferred_username' => 'preferred'),
+        'token' => (object) array('uname' => 'token-name'),
+        'expected' => 'preferred',
+    ),
+    array(
+        'user' => (object) array('uname' => 'pubauth'),
+        'token' => (object) array('uname' => 'token-name'),
+        'expected' => 'pubauth',
+    ),
+    array(
+        'user' => (object) array('name' => 'fallback-name'),
+        'token' => (object) array('uname' => 'token-name'),
+        'expected' => 'token-name',
+    ),
+    array(
+        'user' => (object) array('sub' => '42'),
+        'token' => null,
+        'expected' => '42',
+    ),
+);
+
+foreach ($accountCases as $case) {
+    if (oidcModel::getAccount($case['user'], $case['token']) !== $case['expected']) {
+        fwrite(STDERR, "getAccount failed\n");
+        exit(1);
+    }
+}
+
 echo "redirect-uri tests passed\n";

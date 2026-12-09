@@ -3,6 +3,66 @@
 class oidcModel extends model
 {
     /**
+     * Collect supported role/group claims without requiring one specific IdP.
+     *
+     * @param mixed $accessToken
+     * @param mixed $userInfo
+     * @return array
+     */
+    public static function getRoles($accessToken, $userInfo = null): array
+    {
+        $roles = array();
+        foreach(array($accessToken, $userInfo) as $claims)
+        {
+            if (!is_object($claims))
+            {
+                continue;
+            }
+            if (isset($claims->realm_access->roles) && is_array($claims->realm_access->roles))
+            {
+                foreach($claims->realm_access->roles as $role) $roles[] = $role;
+            }
+            foreach(array('roles', 'groups') as $claimName)
+            {
+                if (isset($claims->$claimName) && is_array($claims->$claimName))
+                {
+                    foreach($claims->$claimName as $role) $roles[] = $role;
+                }
+            }
+        }
+
+        $roles = array_filter($roles, function($role) {
+            return is_string($role) && $role !== '';
+        });
+        return array_values(array_unique($roles));
+    }
+
+    /**
+     * Resolve the stable account name across Keycloak and generic OIDC claims.
+     *
+     * @param mixed $userInfo
+     * @param mixed $accessToken
+     * @return string
+     */
+    public static function getAccount($userInfo, $accessToken = null): string
+    {
+        $candidates = array(
+            self::claim($userInfo, 'preferred_username'),
+            self::claim($accessToken, 'preferred_username'),
+            self::claim($userInfo, 'uname'),
+            self::claim($accessToken, 'uname'),
+            self::claim($userInfo, 'name'),
+            self::claim($userInfo, 'sub'),
+        );
+        foreach($candidates as $candidate)
+        {
+            $candidate = trim($candidate);
+            if ($candidate !== '') return $candidate;
+        }
+        return '';
+    }
+
+    /**
      * Check whether the current request is an OIDC authorization callback.
      *
      * @param array $request
@@ -53,6 +113,22 @@ class oidcModel extends model
         }
 
         return $path;
+    }
+
+    /**
+     * Read one string claim from an object.
+     *
+     * @param mixed $claims
+     * @param string $name
+     * @return string
+     */
+    private static function claim($claims, $name): string
+    {
+        if (!is_object($claims) || !isset($claims->$name) || !is_string($claims->$name))
+        {
+            return '';
+        }
+        return $claims->$name;
     }
 
     /**

@@ -7,6 +7,8 @@ $config->oidc = new stdclass();
 $config->oidc->provider_url = "";
 $config->oidc->clientId = "";
 $config->oidc->clientSecret = "";
+$config->oidc->endSessionEndpoint = "";
+$config->oidc->postLogoutRedirectUri = "";
 // Role name for administrator users
 $config->oidc->adminRoleName = "zentao_admin";
 

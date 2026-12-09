@@ -27,3 +27,18 @@ http://zentao.example.com/oidc-login.html
 ```
 
 插件会把登录前的站内页面保存在会话中，认证成功后恢复跳转，不再把`referer`拼接到`redirect_uri`。
+
+### 角色声明
+
+管理员角色依次从Access Token和UserInfo中的`realm_access.roles`、`roles`、`groups`读取。认证服务不提供角色声明时，用户按普通用户处理，不会因为缺少`realm_access`而中断登录。
+
+### 退出登录
+
+登录成功后插件会保存ID Token。退出禅道时，插件通过OIDC Discovery找到`end_session_endpoint`，携带`id_token_hint`完成RP-Initiated Logout。使用pub-auth时会同时撤销当前浏览器的SSO会话及其派生令牌，再次登录需要重新认证。
+
+如需覆盖自动发现结果，可在配置文件中设置：
+
+```php
+$config->oidc->endSessionEndpoint = 'http://47.111.10.95/autoBidder/auth/oauth2/logout';
+$config->oidc->postLogoutRedirectUri = 'http://47.111.10.95:8083/user-login.html';
+```
