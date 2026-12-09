@@ -3,6 +3,59 @@
 class oidcModel extends model
 {
     /**
+     * Check whether the current request is an OIDC authorization callback.
+     *
+     * @param array $request
+     * @return bool
+     */
+    public static function isCallbackRequest($request): bool
+    {
+        return isset($request['code']) || isset($request['error']);
+    }
+
+    /**
+     * Keep only a same-site absolute path for post-login navigation.
+     *
+     * @param mixed $referer
+     * @return string
+     */
+    public static function normalizeReturnPath($referer): string
+    {
+        if (!is_string($referer))
+        {
+            return '';
+        }
+        if (preg_match('/[\x00-\x1F\x7F]/', $referer))
+        {
+            return '';
+        }
+
+        $referer = trim($referer);
+        if ($referer === '')
+        {
+            return '';
+        }
+        if (substr($referer, 0, 2) === '//')
+        {
+            return '';
+        }
+
+        $path = parse_url($referer, PHP_URL_PATH);
+        if (!is_string($path) || $path === '' || $path[0] !== '/')
+        {
+            return '';
+        }
+        if (substr($path, 0, 2) === '//'
+            || strpos($path, '\\') !== false
+            || preg_match('/%(?:2f|5c)/i', $path))
+        {
+            return '';
+        }
+
+        return $path;
+    }
+
+    /**
      * Get bind user.
      *
      * @param string $account

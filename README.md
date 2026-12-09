@@ -17,3 +17,13 @@
     * 将Keycloak中client的advanced选项中的`Exclude Issuer From Authentication Response`选项打开。   
    ![img.jpg](images/img_3.jpg)
 8. 重启禅道后，点击`单点登录`按钮，在Keycloak中输入账号登录。
+
+### 回调地址
+
+在OIDC提供商中登记的回调地址必须与禅道插件实际发送的地址完全一致，且不要包含查询参数。例如：
+
+```text
+http://zentao.example.com/oidc-login.html
+```
+
+插件会把登录前的站内页面保存在会话中，认证成功后恢复跳转，不再把`referer`拼接到`redirect_uri`。

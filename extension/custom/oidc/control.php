@@ -14,9 +14,19 @@ class oidc extends control
             $_REQUEST[$key] = $value;
         }
 
-        $referer = $this->server->http_referer;
-        if(empty($referer)) {
-            $referer = $_REQUEST['referer'];
+        $isCallback = oidcModel::isCallbackRequest($_REQUEST);
+        if($isCallback)
+        {
+            $referer = isset($_SESSION['zentaoOidcReturnPath'])
+                ? oidcModel::normalizeReturnPath($_SESSION['zentaoOidcReturnPath'])
+                : '';
+        }
+        else
+        {
+            $referer = $this->server->http_referer;
+            if(empty($referer) and isset($_REQUEST['referer'])) $referer = $_REQUEST['referer'];
+            $referer = oidcModel::normalizeReturnPath($referer);
+            $_SESSION['zentaoOidcReturnPath'] = $referer;
         }
 
         $last = $this->server->request_time;
@@ -33,15 +43,8 @@ class oidc extends control
             $oidc->setHttpUpgradeInsecureRequests(false);
         }
 
-        $uriPath = '';
-        if (!empty($referer)) {
-            $uriPath = parse_url($referer, PHP_URL_PATH);
-        }
-        if(empty($uriPath)) {
-            $oidc->setRedirectURL(common::getSysURL() . inlink('login'));
-        } else {
-            $oidc->setRedirectURL(common::getSysURL() . inlink('login') . "?referer=" . urlencode($uriPath));
-        }
+        // OAuth/OIDC providers validate redirect_uri with exact string matching.
+        $oidc->setRedirectURL(common::getSysURL() . inlink('login'));
 
         try {
             $scopes=array("profile", "email");
@@ -111,6 +114,7 @@ class oidc extends control
         $this->app->user = $this->session->user;
         $this->loadModel('action')->create('user', $dbuser->id, 'login');
 
+        unset($_SESSION['zentaoOidcReturnPath']);
         if (empty($referer)) {
             echo js::locate($this->createLink($this->config->default->module), 'parent');
         } else {
